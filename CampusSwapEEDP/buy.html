@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buy Items - CampusSwap</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/toast.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .buy-container {
+            padding: 6rem 5% 2rem;
+        }
+
+        .filters {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-select {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            min-width: 150px;
+        }
+
+        .items-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 2rem;
+        }
+
+        .item-card {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .item-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .item-image {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+        }
+
+        .item-details {
+            padding: 1rem;
+        }
+
+        .item-title {
+            font-size: 1.2rem;
+            margin-bottom: 0.5rem;
+            color: #2c3e50;
+        }
+
+        .item-price {
+            font-size: 1.1rem;
+            color: #3498db;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .item-description {
+            color: #666;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+
+        .item-seller {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .buy-btn {
+            display: block;
+            width: 100%;
+            padding: 0.8rem;
+            background: #2ecc71;
+            color: white;
+            text-align: center;
+            text-decoration: none;
+            border-radius: 5px;
+            margin-top: 1rem;
+            transition: background 0.3s ease;
+        }
+
+        .buy-btn:hover {
+            background: #27ae60;
+        }
+
+        .no-items {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">
+            <h1>CampusSwap</h1>
+        </div>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="buy.html" class="active">Buy</a>
+            <a href="sell.html">Sell</a>
+            <a href="login.html" class="login-btn">Login</a>
+            <a href="register.html" class="register-btn">Register</a>
+        </div>
+    </nav>
+
+    <div class="buy-container">
+        <div class="filters">
+            <select class="filter-select" id="category-filter">
+                <option value="">All Categories</option>
+                <option value="books">Books</option>
+                <option value="electronics">Electronics</option>
+                <option value="lab-equipment">Lab Equipment</option>
+            </select>
+            <select class="filter-select" id="sort-filter">
+                <option value="newest">Newest First</option>
+                <option value="price-low">Price: Low to High</option>
+                <option value="price-high">Price: High to Low</option>
+            </select>
+        </div>
+
+        <div class="items-grid" id="items-grid">
+            <!-- Items will be dynamically loaded here -->
+        </div>
+    </div>
+
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <script src="js/firebase-config.js"></script>
+    <script src="js/toast.js"></script>
+    <script src="js/auth-check.js"></script>
+    <script>
+        // Update navbar based on auth state
+        auth.onAuthStateChanged((user) => {
+            const loginBtn = document.querySelector('.login-btn');
+            const registerBtn = document.querySelector('.register-btn');
+            const navLinks = document.querySelector('.nav-links');
+
+            if (user) {
+                // Remove login and register buttons
+                loginBtn.style.display = 'none';
+                registerBtn.style.display = 'none';
+
+                // Add logout button if it doesn't exist
+                if (!document.querySelector('.logout-btn')) {
+                    const logoutBtn = document.createElement('a');
+                    logoutBtn.href = '#';
+                    logoutBtn.className = 'logout-btn';
+                    logoutBtn.textContent = 'Logout';
+                    logoutBtn.onclick = async (e) => {
+                        e.preventDefault();
+                        try {
+                            await auth.signOut();
+                            window.location.href = 'index.html';
+                        } catch (error) {
+                            console.error('Error signing out:', error);
+                        }
+                    };
+                    navLinks.appendChild(logoutBtn);
+                }
+
+                // Load items when user is authenticated
+                loadItems();
+            } else {
+                // Show login and register buttons
+                loginBtn.style.display = 'inline-block';
+                registerBtn.style.display = 'inline-block';
+
+                // Remove logout button if it exists
+                const logoutBtn = document.querySelector('.logout-btn');
+                if (logoutBtn) {
+                    logoutBtn.remove();
+                }
+
+                // Show message for non-authenticated users
+                const itemsGrid = document.getElementById('items-grid');
+                itemsGrid.innerHTML = `
+                    <div class="no-items">
+                        <p>Please login to view items</p>
+                        <a href="login.html" class="buy-btn" style="max-width: 200px; margin: 1rem auto;">Login Now</a>
+                    </div>
+                `;
+            }
+        });
+
+        // Load items from Firestore
+        async function loadItems(category = '', sortBy = 'newest') {
+            const itemsGrid = document.getElementById('items-grid');
+            itemsGrid.innerHTML = '<div class="no-items">Loading items...</div>';
+
+            try {
+                let query = db.collection('items').where('status', '==', 'available');
+
+                if (category) {
+                    query = query.where('category', '==', category);
+                }
+
+                const snapshot = await query.get();
+                
+                if (snapshot.empty) {
+                    itemsGrid.innerHTML = '<div class="no-items">No items found</div>';
+                    toast.info(
+                        'No Items Found',
+                        'Try changing your filters or check back later',
+                        3000
+                    );
+                    return;
+                }
+
+                let items = [];
+                snapshot.forEach(doc => {
+                    items.push({ id: doc.id, ...doc.data() });
+                });
+
+                // Sort items
+                items.sort((a, b) => {
+                    switch (sortBy) {
+                        case 'price-low':
+                            return a.price - b.price;
+                        case 'price-high':
+                            return b.price - a.price;
+                        default:
+                            return b.createdAt.toDate() - a.createdAt.toDate();
+                    }
+                });
+
+                // Display items
+                itemsGrid.innerHTML = items.map(item => `
+                    <div class="item-card">
+                        <img src="${item.imageUrl || 'images/placeholder.jpg'}" alt="${item.title}" class="item-image">
+                        <div class="item-details">
+                            <h3 class="item-title">${item.title}</h3>
+                            <div class="item-price">₹${item.price}</div>
+                            <p class="item-description">${item.description}</p>
+                            <p class="item-seller">Seller: ${item.sellerName}</p>
+                            <a href="payment.html?itemId=${item.id}" class="buy-btn">Buy Now</a>
+                        </div>
+                    </div>
+                `).join('');
+
+                // Show success toast for category change
+                if (category) {
+                    toast.info(
+                        'Category Updated',
+                        `Showing items in ${category.replace('-', ' ')}`,
+                        2000
+                    );
+                }
+
+            } catch (error) {
+                console.error('Error loading items:', error);
+                itemsGrid.innerHTML = '<div class="no-items">Error loading items. Please try again later.</div>';
+                toast.error(
+                    'Error Loading Items',
+                    'Please try again later',
+                    5000
+                );
+            }
+        }
+
+        // Event listeners for filters
+        document.getElementById('category-filter').addEventListener('change', (e) => {
+            if (auth.currentUser) {
+                loadItems(e.target.value, document.getElementById('sort-filter').value);
+            }
+        });
+
+        document.getElementById('sort-filter').addEventListener('change', (e) => {
+            if (auth.currentUser) {
+                loadItems(document.getElementById('category-filter').value, e.target.value);
+            }
+        });
+    </script>
+</body>
+</html> 
